@@ -8,6 +8,7 @@ import { LoggerMiddleware } from './common/logger/logger.middleware.js';
 import { AuthModule } from './auth/auth.module.js';
 import { FarmersModule } from './farmers/farmers.module.js';
 import { LivestockModule } from './livestock/livestock.module.js';
+import { OrdersModule } from './orders/orders.module.js';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { LivestockModule } from './livestock/livestock.module.js';
     AuthModule,
     FarmersModule,
     LivestockModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],
