@@ -2,6 +2,7 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, JoinColum
 import type { Relation } from 'typeorm';
 import { FarmerProfile } from '../../users/entities/farmer-profile.entity.js';
 import { LivestockImage } from './livestock-image.entity.js';
+import { LivestockShare } from './livestock-share.entity.js';
 
 export enum LivestockType { SAPI = 'sapi', KAMBING = 'kambing', DOMBA = 'domba' }
 export enum LivestockGender { JANTAN = 'jantan', BETINA = 'betina' }
@@ -59,6 +60,17 @@ export class Livestock {
 
     @OneToMany(() => LivestockImage, (image) => image.livestock, { cascade: true })
     images: LivestockImage[];
+
+    // Di dalam class Livestock, tambahkan di bawah kolom 'stock':
+    @Column({ default: false })
+    isShareable: boolean; // Apakah bisa dipatungan?
+
+    @Column({ type: 'int', nullable: true })
+    shareCount: number; // Berapa orang (contoh: 7)
+
+    // Tambahkan relasi OneToMany ke LivestockShare
+    @OneToMany(() => LivestockShare, (share) => share.livestock, { cascade: true })
+    shares: LivestockShare[]
 
     @CreateDateColumn()
     createdAt: Date;

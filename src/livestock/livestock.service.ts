@@ -7,6 +7,7 @@ import { CreateLivestockDto } from './dto/create-livestock.dto.js';
 import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
 import { processAndSaveImage } from '../common/helpers/file-upload.helper.js';
 import { UpdateLivestockDto } from './dto/update-livestock.dto.js';
+import { LivestockShare, ShareStatus } from './entities/livestock-share.entity.js';
 
 @Injectable()
 export class LivestockService {
@@ -17,6 +18,8 @@ export class LivestockService {
         private imageRepo: Repository<LivestockImage>,
         @InjectRepository(FarmerProfile)
         private farmerRepo: Repository<FarmerProfile>,
+        @InjectRepository(LivestockShare) // <-- Tambahkan ini
+        private shareRepo: Repository<LivestockShare>, // <-- Dan ini
     ) {}
 
     async create(userId: number, dto: CreateLivestockDto, files: Express.Multer.File[]) {
@@ -57,6 +60,24 @@ export class LivestockService {
         // Jalankan semua proses secara paralel
         const images = await Promise.all(imagePromises);
         await this.imageRepo.save(images);
+
+        // 4. LOGIKA BARU: Generate Saham jika isShareable = true
+        if (savedLivestock.isShareable && savedLivestock.shareCount && savedLivestock.shareCount > 1) {
+        const pricePerShare = Number(savedLivestock.price) / savedLivestock.shareCount;
+        const sharesData = [];
+
+        for (let i = 1; i <= savedLivestock.shareCount; i++) {
+            sharesData.push({
+            livestockId: savedLivestock.id,
+            shareNumber: i,
+            price: pricePerShare,
+            status: ShareStatus.AVAILABLE,
+            });
+        }
+
+        // Simpan semua saham sekaligus
+        await this.shareRepo.save(sharesData);
+        }
 
         // 4. Ambil ulang data dari DB beserta relasi gambarnya untuk response
         return this.livestockRepo.findOne({

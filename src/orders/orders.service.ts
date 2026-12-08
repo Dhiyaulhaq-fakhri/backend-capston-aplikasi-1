@@ -6,6 +6,7 @@ import { OrderItem } from './entities/order-item.entity.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { Livestock, LivestockStatus } from '../livestock/entities/livestock.entity.js';
 import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
+import { LivestockShare, ShareStatus } from '../livestock/entities/livestock-share.entity.js';
 
 @Injectable()
 export class OrdersService {
@@ -19,41 +20,66 @@ export class OrdersService {
     @InjectRepository(FarmerProfile) // <-- Tambahkan ini
     private farmerRepo: Repository<FarmerProfile>, // <-- Dan ini
     private dataSource: DataSource, // Untuk Database Transaction
+    @InjectRepository(LivestockShare)
+    private shareRepo: Repository<LivestockShare>,
   ) {}
 
   async create(buyerId: number, dto: CreateOrderDto) {
-    // 1. Validasi: Pastikan semua ternak yang dibeli ada dan stoknya tersedia
-    const livestockIds = dto.items.map((item) => item.livestockId);
-    const livestocks = await this.livestockRepo.find({
-      where: livestockIds.map((id) => ({ id, status: LivestockStatus.AVAILABLE })),
-    });
-
-    if (livestocks.length !== livestockIds.length) {
-      throw new BadRequestException('Beberapa ternak tidak ditemukan atau sudah terjual');
-    }
-
-    // 2. Hitung totalAmount dan siapkan data OrderItem
+    // 1. Validasi & Hitung Total
     let totalAmount = 0;
     const orderItemsData: Partial<OrderItem>[] = [];
+    const livestockToUpdate: { id: number, qty: number }[] = [];
+    const sharesToUpdate: { id: number, buyerId: number }[] = [];
 
     for (const item of dto.items) {
-      const livestock = livestocks.find((l) => l.id === item.livestockId);
-      if (!livestock) continue;
+      if (item.shareId) {
+        // --- LOGIKA PEMBELIAN SAHAM (PATUNGAN) ---
+        const share = await this.shareRepo.findOne({
+          where: { id: item.shareId },
+          relations: { livestock: true },
+        });
 
-      // Cek stok (jika stoknya 0, tidak bisa dibeli)
-      if (livestock.stock < item.quantity) {
-        throw new BadRequestException(`Stok untuk ${livestock.title} tidak mencukupi`);
+        if (!share) throw new NotFoundException(`Saham #${item.shareId} tidak ditemukan`);
+        if (share.status !== ShareStatus.AVAILABLE) {
+          throw new BadRequestException(`Saham #${share.shareNumber} sudah terjual`);
+        }
+
+        totalAmount += Number(share.price);
+        
+        orderItemsData.push({
+          shareId: share.id,
+          livestockId: share.livestockId, // Tetap simpan livestockId untuk referensi
+          price: share.price,
+          quantity: 1, // 1 saham = 1 quantity
+          subtotal: Number(share.price),
+        });
+
+        sharesToUpdate.push({ id: share.id, buyerId });
+      } else if (item.livestockId) {
+        // --- LOGIKA PEMBELIAN HEWAN UTUH (BIASA) ---
+        const livestock = await this.livestockRepo.findOne({
+          where: { id: item.livestockId, status: LivestockStatus.AVAILABLE },
+        });
+
+        if (!livestock) throw new NotFoundException(`Ternak #${item.livestockId} tidak tersedia`);
+        if (livestock.stock < item.quantity) {
+          throw new BadRequestException(`Stok untuk ${livestock.title} tidak mencukupi`);
+        }
+
+        const subtotal = Number(livestock.price) * item.quantity;
+        totalAmount += subtotal;
+
+        orderItemsData.push({
+          livestockId: livestock.id,
+          price: livestock.price,
+          quantity: item.quantity,
+          subtotal: subtotal,
+        });
+
+        livestockToUpdate.push({ id: livestock.id, qty: item.quantity });
+      } else {
+        throw new BadRequestException('Item harus memiliki livestockId atau shareId');
       }
-
-      const subtotal = Number(livestock.price) * item.quantity;
-      totalAmount += subtotal;
-
-      orderItemsData.push({
-        livestockId: livestock.id,
-        price: livestock.price, // Simpan snapshot harga
-        quantity: item.quantity,
-        subtotal: subtotal,
-      });
     }
 
     // 3. Generate Order Number (Contoh: INV-20261127-1234)
@@ -69,14 +95,22 @@ export class OrdersService {
 
     try {
       // A. Simpan Order
+      // Validasi: Jika DONATION, pastikan recipientName & recipientAddress diisi
+      if (dto.orderType === OrderType.DONATION) {
+        if (!dto.recipientName || !dto.recipientAddress) {
+          throw new BadRequestException('Nama dan alamat penerima donasi wajib diisi');
+        }
+      }
       const order = queryRunner.manager.create(Order, {
         orderNumber,
         buyerId,
-        orderType: OrderType.SALE,
+        orderType: dto.orderType || OrderType.SALE, // Default ke SALE jika tidak diisi
         totalAmount,
         status: OrderStatus.PENDING,
         shippingAddress: dto.shippingAddress,
         notes: dto.notes,
+        recipientName: dto.recipientName,       // <-- Tambahan
+        recipientAddress: dto.recipientAddress, // <-- Tambahan
       });
       const savedOrder = await queryRunner.manager.save(order);
 
@@ -95,6 +129,30 @@ export class OrdersService {
           status: LivestockStatus.SOLD,
           stock: () => `stock - ${item.quantity}`, // Kurangi stok
         });
+      }
+
+      // D. Update Status Saham & Cek Apakah Sapi Patungan Sudah Habis
+      for (const share of sharesToUpdate) {
+        // Tandai saham sudah terjual
+        await queryRunner.manager.update(LivestockShare, share.id, {
+          status: ShareStatus.SOLD,
+          buyerId: share.buyerId,
+      });
+
+      // Cek apakah semua saham di sapi tersebut sudah habis
+      const shareData = await queryRunner.manager.findOne(LivestockShare, { where: { id: share.id } });
+        if (shareData) {
+          const remainingShares = await queryRunner.manager.count(LivestockShare, {
+            where: { livestockId: shareData.livestockId, status: ShareStatus.AVAILABLE },
+          });
+
+          // Jika tidak ada lagi saham yang tersisa (0), ubah status Sapi jadi SOLD
+          if (remainingShares === 0) {
+            await queryRunner.manager.update(Livestock, shareData.livestockId, {
+              status: LivestockStatus.SOLD,
+            });
+          }
+        }
       }
 
       await queryRunner.commitTransaction();

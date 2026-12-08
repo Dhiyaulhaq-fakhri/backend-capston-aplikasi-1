@@ -9,6 +9,11 @@ import { AuthModule } from './auth/auth.module.js';
 import { FarmersModule } from './farmers/farmers.module.js';
 import { LivestockModule } from './livestock/livestock.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { ReviewsService } from './reviews/reviews.service.js';
+import { ReviewsController } from './reviews/reviews.controller.js';
+import { ReviewsModule } from './reviews/reviews.module.js';
+import { ChatsService } from './chats/chats.service.js';
+import { ChatsModule } from './chats/chats.module.js';
 
 @Module({
   imports: [
@@ -37,6 +42,8 @@ import { OrdersModule } from './orders/orders.module.js';
     FarmersModule,
     LivestockModule,
     OrdersModule,
+    ReviewsModule,
+    ChatsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

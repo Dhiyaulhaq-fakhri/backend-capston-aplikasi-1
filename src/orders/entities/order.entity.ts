@@ -16,7 +16,8 @@ export enum OrderStatus {
 }
 
 export enum OrderType {
-  SALE = 'sale', // Untuk saat ini fokus ke jual-beli dulu
+  SALE = 'sale',
+  DONATION = "donation", // Untuk saat ini fokus ke jual-beli dulu
   // INVESTMENT = 'investment', (Nanti)
   // DONATION = 'donation', (Nanti)
 }
@@ -50,6 +51,12 @@ export class Order {
 
   @Column({ type: 'text', nullable: true })
   notes: string;
+
+  @Column({ type: 'text', nullable: true })
+  recipientName: string; // Nama penerima manfaat (misal: Masjid Al-Ikhlas)
+
+  @Column({ type: 'text', nullable: true })
+  recipientAddress: string; // Alamat pengiriman hewan donasi
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: true })
   items: OrderItem[];

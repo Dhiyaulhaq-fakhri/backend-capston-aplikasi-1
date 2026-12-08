@@ -37,6 +37,13 @@ export class FarmerProfile {
     @Column({ nullable: true })
     nibNumber: string;
 
+    // Di dalam class FarmerProfile:
+    @Column({ type: 'decimal', precision: 3, scale: 2, default: 0 })
+    averageRating: number; // Contoh: 4.50
+
+    @Column({ type: 'int', default: 0 })
+    totalReviews: number; // Contoh: 10
+
     @CreateDateColumn()
     createdAt: Date;
 

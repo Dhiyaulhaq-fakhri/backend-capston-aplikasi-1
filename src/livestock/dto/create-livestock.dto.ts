@@ -1,4 +1,4 @@
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { LivestockGender, LivestockType } from '../entities/livestock.entity.js';
 
@@ -45,4 +45,15 @@ export class CreateLivestockDto {
     @IsString()
     @IsOptional()
     location?: string;
+
+    // Di dalam class CreateLivestockDto, tambahkan:
+    @IsBoolean()
+    @IsOptional()
+    @Type(() => Boolean) // Karena form-data mengirim string "true"/"false"
+    isShareable?: boolean;
+
+    @IsInt()
+    @IsOptional()
+    @Type(() => Number)
+    shareCount?: number;
 }

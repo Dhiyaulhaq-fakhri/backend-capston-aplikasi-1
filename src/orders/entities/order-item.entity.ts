@@ -4,6 +4,7 @@ import {
 import type { Relation } from 'typeorm';
 import { Order } from './order.entity.js';
 import { Livestock } from '../../livestock/entities/livestock.entity.js';
+import { LivestockShare } from '../../livestock/entities/livestock-share.entity.js';
 
 @Entity('order_items')
 export class OrderItem {
@@ -32,4 +33,12 @@ export class OrderItem {
 
   @Column({ type: 'decimal', precision: 12, scale: 2 })
   subtotal: number; // price * quantity
+
+  // Di dalam class OrderItem, tambahkan di bawah 'livestockId':
+  @ManyToOne(() => LivestockShare, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'shareId' })
+  share: Relation<LivestockShare>;
+
+  @Column({ nullable: true })
+  shareId: number;
 }
