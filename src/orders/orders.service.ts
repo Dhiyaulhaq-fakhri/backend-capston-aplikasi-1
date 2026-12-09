@@ -123,30 +123,31 @@ export class OrdersService {
       );
       await queryRunner.manager.save(orderItems);
 
-      // C. Update status Livestock menjadi SOLD (karena sudah dipesan)
-      for (const item of dto.items) {
-        await queryRunner.manager.update(Livestock, item.livestockId, {
+      // C. Update status Livestock menjadi SOLD (HANYA UNTUK HEWAN UTUH)
+      // Ganti loop 'dto.items' menjadi loop 'livestockToUpdate'
+      for (const item of livestockToUpdate) {
+        await queryRunner.manager.update(Livestock, item.id, {
           status: LivestockStatus.SOLD,
-          stock: () => `stock - ${item.quantity}`, // Kurangi stok
+          stock: () => `stock - ${item.qty}`,
         });
       }
 
-      // D. Update Status Saham & Cek Apakah Sapi Patungan Sudah Habis
+            // D. Update Status Saham
       for (const share of sharesToUpdate) {
-        // Tandai saham sudah terjual
+        if (!share.id) continue; // <-- Pengaman jika ID tidak ada
+
         await queryRunner.manager.update(LivestockShare, share.id, {
           status: ShareStatus.SOLD,
           buyerId: share.buyerId,
-      });
+        });
 
-      // Cek apakah semua saham di sapi tersebut sudah habis
-      const shareData = await queryRunner.manager.findOne(LivestockShare, { where: { id: share.id } });
+        // Cek sisa saham
+        const shareData = await queryRunner.manager.findOne(LivestockShare, { where: { id: share.id } });
         if (shareData) {
           const remainingShares = await queryRunner.manager.count(LivestockShare, {
             where: { livestockId: shareData.livestockId, status: ShareStatus.AVAILABLE },
           });
 
-          // Jika tidak ada lagi saham yang tersisa (0), ubah status Sapi jadi SOLD
           if (remainingShares === 0) {
             await queryRunner.manager.update(Livestock, shareData.livestockId, {
               status: LivestockStatus.SOLD,

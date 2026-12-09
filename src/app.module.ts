@@ -14,6 +14,7 @@ import { ReviewsController } from './reviews/reviews.controller.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { ChatsService } from './chats/chats.service.js';
 import { ChatsModule } from './chats/chats.module.js';
+import { InvestmentsModule } from './investments/investments.module.js';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { ChatsModule } from './chats/chats.module.js';
     OrdersModule,
     ReviewsModule,
     ChatsModule,
+    InvestmentsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

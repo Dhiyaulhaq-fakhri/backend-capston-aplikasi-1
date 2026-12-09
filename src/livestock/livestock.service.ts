@@ -82,7 +82,7 @@ export class LivestockService {
         // 4. Ambil ulang data dari DB beserta relasi gambarnya untuk response
         return this.livestockRepo.findOne({
         where: { id: savedLivestock.id },
-        relations: { images: true, seller: true },
+        relations: { images: true, seller: true, shares: true },
         });
     }
 
