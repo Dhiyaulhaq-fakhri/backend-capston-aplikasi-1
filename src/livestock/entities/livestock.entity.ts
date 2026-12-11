@@ -4,7 +4,7 @@ import { FarmerProfile } from '../../users/entities/farmer-profile.entity.js';
 import { LivestockImage } from './livestock-image.entity.js';
 import { LivestockShare } from './livestock-share.entity.js';
 
-export enum LivestockType { SAPI = 'sapi', KAMBING = 'kambing', DOMBA = 'domba' }
+export enum LivestockType { SAPI = 'sapi', KAMBING = 'kambing', DOMBA = 'domba', KERBAU = 'kerbau' }
 export enum LivestockGender { JANTAN = 'jantan', BETINA = 'betina' }
 export enum LivestockStatus { AVAILABLE = 'available', RESERVED = 'reserved', SOLD = 'sold', INACTIVE = 'inactive' }
 

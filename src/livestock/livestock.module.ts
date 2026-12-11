@@ -6,9 +6,10 @@ import { Livestock } from './entities/livestock.entity.js';
 import { LivestockImage } from './entities/livestock-image.entity.js';
 import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
 import { LivestockShare } from './entities/livestock-share.entity.js';
+import { OrderItem } from '../orders/entities/order-item.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Livestock, LivestockImage, FarmerProfile, LivestockShare]),],
+  imports: [TypeOrmModule.forFeature([Livestock, LivestockImage, FarmerProfile, LivestockShare, OrderItem]),],
   providers: [LivestockService],
   controllers: [LivestockController]
 })

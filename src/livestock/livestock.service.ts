@@ -8,6 +8,7 @@ import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
 import { processAndSaveImage } from '../common/helpers/file-upload.helper.js';
 import { UpdateLivestockDto } from './dto/update-livestock.dto.js';
 import { LivestockShare, ShareStatus } from './entities/livestock-share.entity.js';
+import { OrderItem } from '../orders/entities/order-item.entity.js';
 
 @Injectable()
 export class LivestockService {
@@ -20,6 +21,8 @@ export class LivestockService {
         private farmerRepo: Repository<FarmerProfile>,
         @InjectRepository(LivestockShare) // <-- Tambahkan ini
         private shareRepo: Repository<LivestockShare>, // <-- Dan ini
+        @InjectRepository(OrderItem)
+        private orderItemRepo: Repository<OrderItem>,
     ) {}
 
     async create(userId: number, dto: CreateLivestockDto, files: Express.Multer.File[]) {
@@ -132,19 +135,28 @@ export class LivestockService {
     }
 
     async remove(id: number, userId: number) {
-        // 1. Cari ternaknya
         const livestock = await this.livestockRepo.findOneBy({ id });
         if (!livestock) throw new NotFoundException(`Ternak #${id} tidak ditemukan`);
 
-        // 2. Cek kepemilikan
+        // Cek kepemilikan
         const farmer = await this.farmerRepo.findOneBy({ userId });
         if (!farmer || livestock.sellerId !== farmer.id) {
         throw new ForbiddenException('Kamu tidak berhak menghapus ternak milik orang lain');
         }
 
-        // 3. Soft delete (karena entity Livestock sudah pakai @DeleteDateColumn)
+        // Cek apakah ternak ini sudah pernah masuk ke pesanan (OrderItem)
+        const isSold = await this.orderItemRepo.findOne({
+        where: { livestockId: id },
+        });
+
+        if (isSold) {
+        // Jika sudah pernah dibeli: Soft Delete (sembunyikan dari katalog, simpan riwayat)
         await this.livestockRepo.softDelete(id);
-        
-        return { deleted: true };
+        return { deleted: true, type: 'soft' };
+        } else {
+        // Jika belum pernah dibeli: Hard Delete (hapus permanen)
+        await this.livestockRepo.delete(id);
+        return { deleted: true, type: 'hard' };
+        }
     }
 }
