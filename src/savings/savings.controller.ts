@@ -45,4 +45,19 @@ export class SavingsController {
         const data = await this.savingsService.completeSaving(id, req.user.id);
         return ApiResponse.ok(data, 'Target tabungan diselesaikan');
     }
+
+    @Patch(':id')
+    async updateSaving(
+        @Param('id', ParseIntPipe) id: number,
+        @Req() req: AuthenticatedRequest,
+        @Body() dto: CreateSavingDto,
+    ) {
+        const data = await this.savingsService.updateSaving(
+            id,
+            req.user.id,
+            dto,
+        );
+
+        return ApiResponse.ok(data, 'Target tabungan berhasil diperbarui');
+    }
 }

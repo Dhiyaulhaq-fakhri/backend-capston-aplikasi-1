@@ -102,12 +102,22 @@ export class LivestockService {
     async findOne(id: number) {
         const livestock = await this.livestockRepo.findOne({
             where: { id },
-            relations: { images: true, seller: true },
-            order: { images: { order: 'ASC' } },
+            relations: {
+                images: true,
+                seller: true,
+                shares: true,
+            },
+            order: {
+                images: {
+                    order: 'ASC',
+                },
+            },
         });
 
         if (!livestock) {
-            throw new NotFoundException(`Ternak dengan ID #${id} tidak ditemukan`);
+            throw new NotFoundException(
+                `Ternak dengan ID #${id} tidak ditemukan`
+            );
         }
 
         return livestock;

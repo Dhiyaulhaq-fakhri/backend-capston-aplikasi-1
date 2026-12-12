@@ -36,19 +36,30 @@ export class SavingsService {
     // 2. Mendapatkan Tabungan Aktif Milik User (Beserta Saldo & Riwayat)
     async getMyActiveSaving(userId: number) {
         const saving = await this.savingRepo.findOne({
-        where: { userId, status: SavingsStatus.ACTIVE },
-        relations: { transactions: true },
-        order: { transactions: { transactionDate: 'DESC' } },
+            where: { userId },
+            relations: { transactions: true },
+            order: {
+                createdAt: 'DESC',
+                transactions: {
+                    transactionDate: 'DESC',
+                },
+            },
         });
 
         if (!saving) return null;
 
-        // Hitung saldo
         const balance = saving.transactions.reduce((total, trx) => {
-        return total + (trx.type === TransactionType.DEPOSIT ? Number(trx.amount) : -Number(trx.amount));
+            return total + (
+                trx.type === TransactionType.DEPOSIT
+                    ? Number(trx.amount)
+                    : -Number(trx.amount)
+            );
         }, 0);
 
-        return { ...saving, currentBalance: balance };
+        return {
+            ...saving,
+            currentBalance: balance,
+        };
     }
 
     // 3. Menambah Transaksi (Setor / Tarik)
@@ -96,10 +107,73 @@ export class SavingsService {
 
     // 4. Menyelesaikan Target Tabungan
     async completeSaving(savingId: number, userId: number) {
-        const saving = await this.savingRepo.findOneBy({ id: savingId, userId, status: SavingsStatus.ACTIVE });
-        if (!saving) throw new NotFoundException('Tabungan aktif tidak ditemukan');
+        const saving = await this.savingRepo.findOne({
+            where: {
+                id: savingId,
+                userId,
+                status: SavingsStatus.ACTIVE,
+            },
+            relations: { transactions: true },
+        });
+
+        if (!saving) {
+            throw new NotFoundException('Tabungan aktif tidak ditemukan');
+        }
+
+        const currentBalance = saving.transactions.reduce((total, trx) => {
+            return total + (
+                trx.type === TransactionType.DEPOSIT
+                    ? Number(trx.amount)
+                    : -Number(trx.amount)
+            );
+        }, 0);
+
+        if (currentBalance < Number(saving.targetAmount)) {
+            throw new BadRequestException(
+                'Saldo tabungan belum mencapai target.',
+            );
+        }
 
         saving.status = SavingsStatus.COMPLETED;
+
+        return this.savingRepo.save(saving);
+    }
+
+    async updateSaving(
+        savingId: number,
+        userId: number,
+        dto: CreateSavingDto,
+    ) {
+        const saving = await this.savingRepo.findOne({
+            where: {
+                id: savingId,
+                userId,
+                status: SavingsStatus.ACTIVE,
+            },
+            relations: { transactions: true },
+        });
+
+        if (!saving) {
+            throw new NotFoundException('Tabungan aktif tidak ditemukan');
+        }
+
+        const currentBalance = saving.transactions.reduce((total, trx) => {
+            return total + (
+                trx.type === TransactionType.DEPOSIT
+                    ? Number(trx.amount)
+                    : -Number(trx.amount)
+            );
+        }, 0);
+
+        if (dto.targetAmount < currentBalance) {
+            throw new BadRequestException(
+                'Target baru tidak boleh lebih kecil dari saldo tabungan saat ini.',
+            );
+        }
+
+        saving.targetAmount = dto.targetAmount;
+        saving.targetDate = new Date(dto.targetDate);
+
         return this.savingRepo.save(saving);
     }
 }
