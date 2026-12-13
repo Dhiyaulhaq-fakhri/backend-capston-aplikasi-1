@@ -38,4 +38,10 @@ export class FarmersController {
         const data = await this.farmersService.verify(id, isApproved);
         return ApiResponse.ok(data, isApproved ? 'Mitra disetujui' : 'Pengajuan ditolak');
     }
+
+    @Get(':id')
+    async findOne(@Param('id', ParseIntPipe) id: number) {
+        const data = await this.farmersService.findOne(id);
+        return ApiResponse.ok(data, 'Detail peternak');
+    }
 }

@@ -59,4 +59,17 @@ export class FarmersService {
 
         return this.farmerRepo.save(profile);
     }
+
+    async findOne(farmerId: number) {
+    const farmer = await this.farmerRepo.findOne({
+        where: { id: farmerId },
+        relations: { user: true }, // Sertakan data user (nama, email, phone)
+    });
+
+    if (!farmer) {
+        throw new NotFoundException(`Peternak dengan ID #${farmerId} tidak ditemukan`);
+    }
+
+    return farmer;
+    }
 }

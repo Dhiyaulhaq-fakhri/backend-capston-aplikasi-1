@@ -9,14 +9,13 @@ import { AuthModule } from './auth/auth.module.js';
 import { FarmersModule } from './farmers/farmers.module.js';
 import { LivestockModule } from './livestock/livestock.module.js';
 import { OrdersModule } from './orders/orders.module.js';
-import { ReviewsService } from './reviews/reviews.service.js';
-import { ReviewsController } from './reviews/reviews.controller.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
-import { ChatsService } from './chats/chats.service.js';
 import { ChatsModule } from './chats/chats.module.js';
 import { InvestmentsModule } from './investments/investments.module.js';
 import { SavingsModule } from './savings/savings.module.js';
 import { IslamicseventsModule } from './islamicsevents/islamicsevents.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -24,6 +23,8 @@ import { IslamicseventsModule } from './islamicsevents/islamicsevents.module.js'
       isGlobal: true, 
       envFilePath: process.env.ENV_FILE || '.env',
     }),
+
+    ScheduleModule.forRoot(),
     
     // TypeOrmModule
     TypeOrmModule.forRootAsync({
@@ -50,6 +51,7 @@ import { IslamicseventsModule } from './islamicsevents/islamicsevents.module.js'
     InvestmentsModule,
     SavingsModule,
     IslamicseventsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
