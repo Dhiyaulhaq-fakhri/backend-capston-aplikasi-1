@@ -16,6 +16,7 @@ import { ChatsService } from './chats/chats.service.js';
 import { ChatsModule } from './chats/chats.module.js';
 import { InvestmentsModule } from './investments/investments.module.js';
 import { SavingsModule } from './savings/savings.module.js';
+import { IslamicseventsModule } from './islamicsevents/islamicsevents.module.js';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { SavingsModule } from './savings/savings.module.js';
     ChatsModule,
     InvestmentsModule,
     SavingsModule,
+    IslamicseventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
