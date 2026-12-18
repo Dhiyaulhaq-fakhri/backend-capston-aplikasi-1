@@ -16,6 +16,7 @@ import { SavingsModule } from './savings/savings.module.js';
 import { IslamicseventsModule } from './islamicsevents/islamicsevents.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { ScheduleModule } from '@nestjs/schedule';
+import { PaymentModule } from './payments/payments.module.js';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     SavingsModule,
     IslamicseventsModule,
     NotificationsModule,
+    PaymentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

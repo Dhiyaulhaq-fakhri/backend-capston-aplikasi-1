@@ -13,6 +13,7 @@ export enum OrderStatus {
   SHIPPED = 'shipped',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
+  EXPIRED = 'expired'
 }
 
 export enum OrderType {
@@ -66,4 +67,7 @@ export class Order {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @Column({ type: 'timestamp', nullable: true})
+  expiresAt: Date | null;
 }
