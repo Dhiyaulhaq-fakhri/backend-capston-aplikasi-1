@@ -5,6 +5,7 @@ import { User } from '../../users/entities/user.entity.js';
 
 export enum ShareStatus {
     AVAILABLE = 'available',
+    RESERVED = 'reserved',
     SOLD = 'sold',
 }
 
@@ -32,10 +33,10 @@ export class LivestockShare {
     // Siapa yang membeli saham ini (boleh kosong jika belum ada)
     @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
     @JoinColumn({ name: 'buyerId' })
-    buyer: Relation<User>;
+    buyer: Relation<User> | null;
 
-    @Column({ nullable: true })
-    buyerId: number;
+    @Column({ type: 'int', nullable: true })
+    buyerId: number | null;
 
     @CreateDateColumn()
     createdAt: Date;

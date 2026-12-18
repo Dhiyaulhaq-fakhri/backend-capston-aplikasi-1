@@ -9,8 +9,17 @@ import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
 import { LivestockShare } from '../livestock/entities/livestock-share.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderItem, Livestock, FarmerProfile, LivestockShare]),],
+  imports: [
+    TypeOrmModule.forFeature([
+      Order,
+      OrderItem,
+      Livestock,
+      FarmerProfile,
+      LivestockShare,
+    ]),
+  ],
   controllers: [OrdersController],
   providers: [OrdersService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

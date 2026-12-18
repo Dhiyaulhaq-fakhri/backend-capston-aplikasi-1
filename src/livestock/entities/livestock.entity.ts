@@ -36,6 +36,9 @@ export class Livestock {
     @Column({ type: 'int', default: 1 })
     stock: number;
 
+    @Column({ type: 'int', default: 0 })
+    reservedStock: number;
+
     @Column({ type: 'enum', enum: LivestockGender, nullable: true })
     gender: LivestockGender;
 

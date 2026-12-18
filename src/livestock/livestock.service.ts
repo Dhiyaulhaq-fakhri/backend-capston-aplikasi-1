@@ -91,36 +91,50 @@ export class LivestockService {
 
     // METHOD BARU UNTUK SPRINT 4
     async findAll() {
-        return this.livestockRepo.find({
-            where: { status: LivestockStatus.AVAILABLE },
-            relations: { images: true, seller: true },
-            order: { createdAt: 'DESC' },
-        });
+    const livestock = await this.livestockRepo.find({
+        where: { status: LivestockStatus.AVAILABLE },
+        relations: { images: true, seller: true },
+        order: { createdAt: 'DESC' },
+    });
+
+    return livestock.map((item) => ({
+        ...item,
+        availableStock: Math.max(
+        0,
+        Number(item.stock) - Number(item.reservedStock),
+        ),
+    }));
     }
 
     // METHOD BARU UNTUK SPRINT 4
     async findOne(id: number) {
-        const livestock = await this.livestockRepo.findOne({
-            where: { id },
-            relations: {
-                images: true,
-                seller: true,
-                shares: true,
-            },
-            order: {
-                images: {
-                    order: 'ASC',
-                },
-            },
-        });
+    const livestock = await this.livestockRepo.findOne({
+        where: { id },
+        relations: {
+        images: true,
+        seller: true,
+        shares: true,
+        },
+        order: {
+        images: {
+            order: 'ASC',
+        },
+        },
+    });
 
-        if (!livestock) {
-            throw new NotFoundException(
-                `Ternak dengan ID #${id} tidak ditemukan`
-            );
-        }
+    if (!livestock) {
+        throw new NotFoundException(
+        `Ternak dengan ID #${id} tidak ditemukan`,
+        );
+    }
 
-        return livestock;
+    return {
+        ...livestock,
+        availableStock: Math.max(
+        0,
+        Number(livestock.stock) - Number(livestock.reservedStock),
+        ),
+    };
     }
 
     async update(id: number, userId: number, dto: UpdateLivestockDto) {

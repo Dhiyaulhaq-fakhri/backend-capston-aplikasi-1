@@ -1,6 +1,12 @@
-import { 
-  Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, 
-  JoinColumn, CreateDateColumn, UpdateDateColumn 
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  JoinColumn,
+  CreateDateColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { User } from '../../users/entities/user.entity.js';
@@ -13,14 +19,12 @@ export enum OrderStatus {
   SHIPPED = 'shipped',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
-  EXPIRED = 'expired'
+  EXPIRED = 'expired',
 }
 
 export enum OrderType {
   SALE = 'sale',
-  DONATION = "donation", // Untuk saat ini fokus ke jual-beli dulu
-  // INVESTMENT = 'investment', (Nanti)
-  // DONATION = 'donation', (Nanti)
+  DONATION = 'donation',
 }
 
 @Entity('orders')
@@ -29,7 +33,7 @@ export class Order {
   id: number;
 
   @Column({ unique: true })
-  orderNumber: string; // Contoh: INV-20261127-0001
+  orderNumber: string;
 
   @ManyToOne(() => User, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'buyerId' })
@@ -54,20 +58,20 @@ export class Order {
   notes: string;
 
   @Column({ type: 'text', nullable: true })
-  recipientName: string; // Nama penerima manfaat (misal: Masjid Al-Ikhlas)
+  recipientName: string;
 
   @Column({ type: 'text', nullable: true })
-  recipientAddress: string; // Alamat pengiriman hewan donasi
+  recipientAddress: string;
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: true })
   items: OrderItem[];
+
+  @Column({ type: 'timestamp', nullable: true })
+  expiresAt: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;
 
   @UpdateDateColumn()
   updatedAt: Date;
-
-  @Column({ type: 'timestamp', nullable: true})
-  expiresAt: Date | null;
 }
