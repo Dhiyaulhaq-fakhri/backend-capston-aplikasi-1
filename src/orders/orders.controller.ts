@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Req, Get } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Req, Get, Delete, Param, ParseIntPipe } from '@nestjs/common';
 import { OrdersService } from './orders.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { JwtAuthGuard } from '../common/strategies/jwt-auth.guard.js';
@@ -36,4 +36,26 @@ export class OrdersController {
     const data = await this.ordersService.findFarmerOrders(req.user.id);
     return ApiResponse.ok(data, 'Pesanan masuk ke toko saya');
   }
+
+  // =========================================================
+  // HAPUS ORDER DARI RIWAYAT CUSTOMER
+  // =========================================================
+
+  @Delete(':id')
+  @Roles(UserRole.CUSTOMER)
+  async hideMyOrder(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const data = await this.ordersService.hideMyOrder(
+      req.user.id,
+      id,
+    );
+
+    return ApiResponse.ok(
+      data,
+      'Pesanan berhasil dihapus dari riwayat',
+    );
+  }
+  
 }

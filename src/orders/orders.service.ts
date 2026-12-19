@@ -521,12 +521,57 @@ export class OrdersService {
   }
 
   // =========================================================
+  // SEMBUNYIKAN ORDER DARI RIWAYAT CUSTOMER
+  // =========================================================
+
+  async hideMyOrder(buyerId: number, orderId: number) {
+    const order = await this.orderRepo.findOne({
+      where: {
+        id: orderId,
+        buyerId,
+      },
+    });
+
+    if (!order) {
+      throw new NotFoundException('Pesanan tidak ditemukan');
+    }
+
+    if (
+      order.status !== OrderStatus.EXPIRED &&
+      order.status !== OrderStatus.CANCELLED
+    ) {
+      throw new BadRequestException(
+        'Hanya pesanan expired atau cancelled yang dapat dihapus dari riwayat',
+      );
+    }
+
+    if (order.isHidden) {
+      throw new BadRequestException(
+        'Pesanan sudah dihapus dari riwayat',
+      );
+    }
+
+    order.isHidden = true;
+
+    await this.orderRepo.save(order);
+
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      isHidden: true,
+    };
+  }
+
+  // =========================================================
   // RIWAYAT PESANAN CUSTOMER
   // =========================================================
 
   async findMyOrders(buyerId: number) {
     return this.orderRepo.find({
-      where: { buyerId },
+      where: {
+        buyerId,
+        isHidden: false,
+      },
       relations: {
         items: { livestock: true },
       },

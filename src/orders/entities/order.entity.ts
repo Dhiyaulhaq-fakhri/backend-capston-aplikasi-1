@@ -69,6 +69,9 @@ export class Order {
   @Column({ type: 'timestamp', nullable: true })
   expiresAt: Date | null;
 
+  @Column({ type: 'boolean', default: false})
+  isHidden: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 
