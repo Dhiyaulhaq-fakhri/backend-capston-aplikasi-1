@@ -8,6 +8,8 @@ export enum PaymentStatus {
   FAILED = 'failed',
   EXPIRED = 'expired',
   CANCELLED = 'cancelled',
+  REFUND_PENDING = 'refund_pending', // <-- Tambahkan ini
+  REFUNDED = 'refunded',             // <-- Opsional
 }
 
 @Entity('payments')

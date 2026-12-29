@@ -25,7 +25,10 @@ import {
   ShareStatus,
 } from '../livestock/entities/livestock-share.entity.js';
 
-@Injectable()
+import { IslamicEvent } from '../islamicsevents/entities/islamicevent.entity.js';
+import { calculateScheduledDeliveryDate } from '../common/helpers/delivery-date.helper.js';
+import { Payment, PaymentStatus } from '../payments/entities/payment.entity.js';
+
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
 
@@ -46,6 +49,12 @@ export class OrdersService {
 
     @InjectRepository(LivestockShare)
     private readonly shareRepo: Repository<LivestockShare>,
+
+    @InjectRepository(IslamicEvent)
+    private islamicEventRepo: Repository<IslamicEvent>,
+
+    @InjectRepository(Payment)
+    private paymentRepo: Repository<Payment>,
   ) {}
 
   // =========================================================
@@ -180,6 +189,20 @@ export class OrdersService {
         }
       }
 
+      // Hitung scheduledDeliveryDate
+      const orderDate = new Date();
+      const year = orderDate.getFullYear();
+
+      const idulAdha = await this.islamicEventRepo.findOne({
+        where: { eventName: 'Idul Adha', year },
+      });
+
+      const scheduledDeliveryDate = calculateScheduledDeliveryDate(orderDate, {
+        defaultDays: 10,
+        idulAdhaCutoffDays: 3,
+        idulAdhaDate: idulAdha?.gregorianDate ? new Date(idulAdha.gregorianDate) : null,
+      });
+
       // -------------------------------------------------------
       // SIMPAN ORDER
       // -------------------------------------------------------
@@ -200,6 +223,8 @@ export class OrdersService {
         recipientName: dto.recipientName,
         recipientAddress: dto.recipientAddress,
         expiresAt,
+        scheduledDeliveryDate,
+        autoCancelledAt: null,
       });
 
       const savedOrder = await queryRunner.manager.save(Order, order);
@@ -600,5 +625,78 @@ export class OrdersService {
       },
       order: { id: 'DESC' },
     });
+  }
+
+  async cancelOrder(orderId: number, reason: string) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const order = await queryRunner.manager.findOne(Order, {
+        where: { id: orderId },
+        relations: { items: { livestock: true, share: true } },
+      });
+
+      if (!order) throw new NotFoundException(`Order #${orderId} tidak ditemukan`);
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new BadRequestException('Order sudah dibatalkan');
+      }
+      if (order.status === OrderStatus.COMPLETED) {
+        throw new BadRequestException('Order sudah selesai, tidak bisa dibatalkan');
+      }
+      if (order.status === OrderStatus.SHIPPED) {
+        throw new BadRequestException('Order sudah dikirim, tidak bisa dibatalkan otomatis');
+      }
+
+      // 1. Update status order
+      order.status = OrderStatus.CANCELLED;
+      order.autoCancelledAt = new Date();
+      await queryRunner.manager.save(order);
+
+      // 2. Restore stok & status
+      for (const item of order.items) {
+        if (item.shareId) {
+          // Restore share
+          await queryRunner.manager.update(LivestockShare, item.shareId, {
+            status: ShareStatus.AVAILABLE,
+            buyerId: null,
+          });
+
+          // Cek apakah sapi sebelumnya 'sold' karena semua saham habis, lalu kembalikan
+          const share = await queryRunner.manager.findOne(LivestockShare, {
+            where: { id: item.shareId },
+          });
+          if (share) {
+            await queryRunner.manager.update(Livestock, share.livestockId, {
+              status: LivestockStatus.AVAILABLE,
+            });
+          }
+        } else if (item.livestockId) {
+          // Restore ternak utuh
+          await queryRunner.manager.update(Livestock, item.livestockId, {
+            status: LivestockStatus.AVAILABLE,
+            stock: () => `stock + ${item.quantity}`,
+          });
+        }
+      }
+
+      // 3. Tandai payment perlu refund
+      const payment = await queryRunner.manager.findOne(Payment, {
+        where: { orderId: order.id },
+      });
+      if (payment) {
+        payment.status = PaymentStatus.REFUND_PENDING;
+        await queryRunner.manager.save(payment);
+      }
+
+      await queryRunner.commitTransaction();
+      return order;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 }

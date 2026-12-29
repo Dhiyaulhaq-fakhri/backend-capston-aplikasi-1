@@ -7,6 +7,8 @@ import { OrderItem } from './entities/order-item.entity.js';
 import { Order } from './entities/order.entity.js';
 import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
 import { LivestockShare } from '../livestock/entities/livestock-share.entity.js';
+import { IslamicEvent } from '../islamicsevents/entities/islamicevent.entity.js';
+import { Payment } from '../payments/entities/payment.entity.js';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { LivestockShare } from '../livestock/entities/livestock-share.entity.js'
       Livestock,
       FarmerProfile,
       LivestockShare,
+      IslamicEvent,
+      Payment
     ]),
   ],
   controllers: [OrdersController],

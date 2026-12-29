@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { IslamicEvent } from './dto/islamicevent.entity.js';
+import { IslamicEvent } from './entities/islamicevent.entity.js';
 import { events as getMabimsEvents } from 'mabims-hijri'; // <-- Import library
 
 @Injectable()

@@ -72,6 +72,12 @@ export class Order {
   @Column({ type: 'boolean', default: false})
   isHidden: boolean;
 
+  @Column({ type: 'timestamp', nullable: true })
+  scheduledDeliveryDate: Date | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  autoCancelledAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
