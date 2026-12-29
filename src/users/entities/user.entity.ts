@@ -34,12 +34,18 @@ export class User {
     @UpdateDateColumn({ name: 'updated_at', type: 'timestamp' })
     updatedAt: Date;
 
-    @DeleteDateColumn() 
+    @DeleteDateColumn()
     deletedAt: Date | null;
 
-    @Column({ type: 'varchar', length: 255, select: false })
-    password: string;
+    @Column({ type: 'varchar', nullable: true, select: false })
+    password: string | null;
+
+    @Column({ type: 'varchar', nullable: true, unique: true })
+    googleId: string | null;
+
+    @Column({ type: 'varchar', default: 'local' })
+    authProvider: string;
 
     @OneToOne(() => FarmerProfile, (profile) => profile.user)
-    farmerProfile?: Relation<FarmerProfile>
+    farmerProfile?: Relation<FarmerProfile>;
 }

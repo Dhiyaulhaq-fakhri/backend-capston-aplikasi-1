@@ -70,4 +70,33 @@ export class UsersService {
     await this.usersRepository.delete(id);  // kalau pakai @DeleteDateColumn
     return { deleted: true };
   }
+
+  async findByGoogleId(googleId: string): Promise<User | null> {
+  return this.usersRepository.findOne({ where: { googleId } });
+}
+
+async createFromGoogle(data: {
+  name: string;
+  email: string;
+  googleId: string;
+  }): Promise<Omit<User, 'password'>> {
+    const user = this.usersRepository.create({
+      name: data.name,
+      email: data.email,
+      googleId: data.googleId,
+      authProvider: 'google',
+      password: null,
+      phone: null,
+      role: UserRole.CUSTOMER,
+    });
+
+    const saved = await this.usersRepository.save(user);
+    const { password, ...rest } = saved;
+    return rest;
+    }
+
+  async linkGoogleId(userId: number, googleId: string): Promise<Omit<User, 'password'>> {
+    await this.usersRepository.update(userId, { googleId, authProvider: 'google' });
+    return this.findById(userId);
+  }
 }
