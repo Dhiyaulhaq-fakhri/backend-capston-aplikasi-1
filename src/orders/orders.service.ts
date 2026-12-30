@@ -699,4 +699,22 @@ export class OrdersService {
       await queryRunner.release();
     }
   }
+
+  // =========================================================
+// SEMUA PESANAN UNTUK ADMIN
+// =========================================================
+
+async findAllForAdmin(status?: OrderStatus) {
+  return this.orderRepo.find({
+    where: status ? { status } : {},
+    relations: {
+      buyer: true,
+      items: {
+        livestock: true,
+        share: true,
+      },
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
 }

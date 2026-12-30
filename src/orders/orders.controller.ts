@@ -1,4 +1,4 @@
-import { Controller, Post, Body, UseGuards, Req, Get, Delete, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Req, Get, Delete, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { OrdersService } from './orders.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { JwtAuthGuard } from '../common/strategies/jwt-auth.guard.js';
@@ -7,6 +7,7 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { UserRole } from '../common/enums/user-role.enum.js';
 import { ApiResponse } from '../common/dto/api-response.dto.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
+import { OrderStatus } from './entities/order.entity.js';
 
 @Controller('orders')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -58,4 +59,12 @@ export class OrdersController {
     );
   }
   
+  @Get('admin/all')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async findAllForAdmin(@Query('status') status?: OrderStatus) {
+    const data = await this.ordersService.findAllForAdmin(status);
+    return ApiResponse.ok(data, 'Semua pesanan (admin)');
+  }
+
 }
