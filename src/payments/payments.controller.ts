@@ -6,6 +6,8 @@ import {
   UseGuards,
   Req,
   Body,
+  Get,
+  Query,
 } from '@nestjs/common';
 
 import { PaymentsService } from './payments.service.js';
@@ -15,6 +17,7 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { UserRole } from '../common/enums/user-role.enum.js';
 import { ApiResponse } from '../common/dto/api-response.dto.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
+import { PaymentStatus } from './entities/payment.entity.js';
 
 @Controller('payments')
 export class PaymentsController {
@@ -29,6 +32,14 @@ export class PaymentsController {
         status: 'success',
         message: data.message,
         };
+    }
+
+    @Get('admin/all')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(UserRole.ADMIN)
+    async findAllForAdmin(@Query('status') status?: PaymentStatus) {
+    const data = await this.paymentsService.findAllForAdmin(status);
+    return ApiResponse.ok(data, 'Semua pembayaran (admin)');
     }
 
     // Membuat pembayaran - wajib login.

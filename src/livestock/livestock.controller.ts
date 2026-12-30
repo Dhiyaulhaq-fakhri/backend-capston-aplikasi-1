@@ -5,7 +5,8 @@ import {
     Param,
     ParseIntPipe,
     Patch,
-    Delete
+    Delete,
+    Query
 } from '@nestjs/common';
 import { FileFieldsInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { LivestockService } from './livestock.service.js';
@@ -18,6 +19,7 @@ import { ApiResponse } from '../common/dto/api-response.dto.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
 import { UpdateLivestockDto } from './dto/update-livestock.dto.js';
 import { VerifyLivestockDto } from './dto/verify-livestock.dto.js';
+import { LivestockStatus } from './entities/livestock.entity.js';
 
 @Controller('livestock')
 export class LivestockController {
@@ -100,5 +102,13 @@ export class LivestockController {
     ) {
         await this.livestockService.remove(id, req.user.id);
         return ApiResponse.ok(null, 'Ternak berhasil dihapus');
+    }
+
+    @Get('admin/all')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(UserRole.ADMIN)
+    async findAllForAdmin(@Query('status') status?: LivestockStatus) {
+    const data = await this.livestockService.findAllForAdmin(status);
+    return ApiResponse.ok(data, 'Semua ternak (admin)');
     }
 }

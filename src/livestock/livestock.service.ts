@@ -229,4 +229,12 @@ export class LivestockService {
 
         return this.livestockRepo.save(livestock);
     }
+
+    async findAllForAdmin(status?: LivestockStatus) {
+        return this.livestockRepo.find({
+            where: status ? { status } : {},
+            relations: { images: true, seller: true },
+            order: { createdAt: 'DESC' },
+        });
+    }
 }

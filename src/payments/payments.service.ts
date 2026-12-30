@@ -271,4 +271,12 @@ export class PaymentsService {
       throw error;
     }
   }
+
+  async findAllForAdmin(status?: PaymentStatus) {
+    return this.paymentRepo.find({
+      where: status ? { status } : {},
+      relations: { order: { buyer: true } },
+      order: { createdAt: 'DESC' },
+    });
+  }
 }
