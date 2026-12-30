@@ -6,7 +6,7 @@ import { LivestockShare } from './livestock-share.entity.js';
 
 export enum LivestockType { SAPI = 'sapi', KAMBING = 'kambing', DOMBA = 'domba', KERBAU = 'kerbau' }
 export enum LivestockGender { JANTAN = 'jantan', BETINA = 'betina' }
-export enum LivestockStatus { AVAILABLE = 'available', RESERVED = 'reserved', SOLD = 'sold', INACTIVE = 'inactive' }
+export enum LivestockStatus { PENDING_VERIFICATION = 'pending_verification', AVAILABLE = 'available', RESERVED = 'reserved', SOLD = 'sold', INACTIVE = 'inactive' }
 
 @Entity('livestocks')
 @Index(['type', 'status'])
@@ -50,6 +50,12 @@ export class Livestock {
 
     @Column({ nullable: true })
     location: string;
+
+    @Column({ type: 'timestamp', nullable: true })
+    verifiedAt: Date | null;
+
+    @Column({ type: 'text', nullable: true })
+    verificationNote: string | null;
 
     @Column({ type: 'enum', enum: LivestockStatus, default: LivestockStatus.AVAILABLE })
     status: LivestockStatus;

@@ -2,13 +2,14 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Livestock, LivestockStatus } from './entities/livestock.entity.js';
-import { LivestockImage } from './entities/livestock-image.entity.js';
+import { LivestockImage, LivestockImageType } from './entities/livestock-image.entity.js';
 import { CreateLivestockDto } from './dto/create-livestock.dto.js';
 import { FarmerProfile } from '../users/entities/farmer-profile.entity.js';
 import { processAndSaveImage } from '../common/helpers/file-upload.helper.js';
 import { UpdateLivestockDto } from './dto/update-livestock.dto.js';
 import { LivestockShare, ShareStatus } from './entities/livestock-share.entity.js';
 import { OrderItem } from '../orders/entities/order-item.entity.js';
+import { VerifyLivestockDto } from './dto/verify-livestock.dto.js';
 
 @Injectable()
 export class LivestockService {
@@ -25,67 +26,83 @@ export class LivestockService {
         private orderItemRepo: Repository<OrderItem>,
     ) {}
 
-    async create(userId: number, dto: CreateLivestockDto, files: Express.Multer.File[]) {
-        // Validasi dipindah ke sini
-        if (!files || files.length === 0) {
-            throw new BadRequestException('Minimal harus mengunggah 1 gambar ternak');
-        }
-        
-        // 1. Cari tahu FarmerProfile milik user ini
-        const farmer = await this.farmerRepo.findOneBy({ userId });
-        if (!farmer) {
-        throw new NotFoundException('Profil peternak tidak ditemukan. Pastikan kamu sudah jadi Mitra.');
+    async create(
+        userId: number,
+        dto: CreateLivestockDto,
+        files: {
+            images?: Express.Multer.File[];
+            verificationImages?: Express.Multer.File[];
+        },
+        ) {
+        const catalogFiles = files.images ?? [];
+        const verificationFiles = files.verificationImages ?? [];
+
+        if (catalogFiles.length === 0) {
+            throw new BadRequestException('Minimal harus mengunggah 1 foto katalog');
         }
 
-        // 2. Simpan data teks ternak terlebih dahulu
+        const farmer = await this.farmerRepo.findOneBy({ userId });
+        if (!farmer) {
+            throw new NotFoundException('Profil peternak tidak ditemukan. Pastikan kamu sudah jadi Mitra.');
+        }
+
+        // 1. Simpan ternak dengan status PENDING_VERIFICATION
         const livestock = this.livestockRepo.create({
             ...dto,
             sellerId: farmer.id,
-            status: LivestockStatus.AVAILABLE,
+            status: LivestockStatus.PENDING_VERIFICATION,
         });
         const savedLivestock = await this.livestockRepo.save(livestock);
 
-        // 3. Looping file gambar, proses dengan sharp, lalu simpan ke tabel image
-        const imagePromises = files.map(async (file, index) => {
-            // Proses gambar (resize + webp)
-            const url = await processAndSaveImage(file, 'sapi'); 
-            
-            // Siapkan data untuk tabel LivestockImage
-            const image = this.imageRepo.create({
-            url: url,
-            order: index, // 0 untuk foto utama, 1 untuk kedua, dst.
-            livestockId: savedLivestock.id,
+        // 2. Proses foto katalog (type: CATALOG)
+        const catalogImages = await Promise.all(
+            catalogFiles.map(async (file, index) => {
+            const url = await processAndSaveImage(file, 'catalog');
+            return this.imageRepo.create({
+                url,
+                order: index,
+                livestockId: savedLivestock.id,
+                type: LivestockImageType.CATALOG,
             });
-            
-            return image;
-        });
+            }),
+        );
+        await this.imageRepo.save(catalogImages);
 
-        // Jalankan semua proses secara paralel
-        const images = await Promise.all(imagePromises);
-        await this.imageRepo.save(images);
+        // 3. Proses foto verifikasi (type: VERIFICATION)
+        const verificationImages = await Promise.all(
+            verificationFiles.map(async (file, index) => {
+            const url = await processAndSaveImage(file, 'verify');
+            return this.imageRepo.create({
+                url,
+                order: index,
+                livestockId: savedLivestock.id,
+                type: LivestockImageType.VERIFICATION,
+            });
+            }),
+        );
+        if (verificationImages.length > 0) {
+            await this.imageRepo.save(verificationImages);
+        }
 
-        // 4. LOGIKA BARU: Generate Saham jika isShareable = true
+        // 4. Generate saham jika isShareable (seperti sebelumnya)
         if (savedLivestock.isShareable && savedLivestock.shareCount && savedLivestock.shareCount > 1) {
-        const pricePerShare = Number(savedLivestock.price) / savedLivestock.shareCount;
-        const sharesData = [];
-
-        for (let i = 1; i <= savedLivestock.shareCount; i++) {
+            const pricePerShare = Number(savedLivestock.price) / savedLivestock.shareCount;
+            const sharesData = [];
+            for (let i = 1; i <= savedLivestock.shareCount; i++) {
             sharesData.push({
-            livestockId: savedLivestock.id,
-            shareNumber: i,
-            price: pricePerShare,
-            status: ShareStatus.AVAILABLE,
+                livestockId: savedLivestock.id,
+                shareNumber: i,
+                price: pricePerShare,
+                status: ShareStatus.AVAILABLE,
             });
+            }
+            await this.shareRepo.save(sharesData);
         }
 
-        // Simpan semua saham sekaligus
-        await this.shareRepo.save(sharesData);
-        }
-
-        // 4. Ambil ulang data dari DB beserta relasi gambarnya untuk response
+        // 5. Kembalikan data
         return this.livestockRepo.findOne({
-        where: { id: savedLivestock.id },
-        relations: { images: true, seller: true, shares: true },
+            where: { id: savedLivestock.id },
+            relations: { images: true, seller: true, shares: true },
         });
     }
 
@@ -182,5 +199,34 @@ export class LivestockService {
         await this.livestockRepo.delete(id);
         return { deleted: true, type: 'hard' };
         }
+    }
+
+    async findPendingVerification() {
+        return this.livestockRepo.find({
+            where: { status: LivestockStatus.PENDING_VERIFICATION },
+            relations: { images: true, seller: true },
+            order: { createdAt: 'ASC' },
+        });
+    }
+
+    async verifyLivestock(id: number, dto: VerifyLivestockDto) {
+        const livestock = await this.livestockRepo.findOneBy({ id });
+        if (!livestock) {
+            throw new NotFoundException(`Ternak #${id} tidak ditemukan`);
+        }
+        if (livestock.status !== LivestockStatus.PENDING_VERIFICATION) {
+            throw new BadRequestException('Ternak tidak dalam status pending verifikasi');
+        }
+
+        if (dto.isApproved) {
+            livestock.status = LivestockStatus.AVAILABLE;
+            livestock.verifiedAt = new Date();
+            livestock.verificationNote = null;
+        } else {
+            livestock.status = LivestockStatus.INACTIVE;
+            livestock.verificationNote = dto.note ?? 'Ditolak oleh admin';
+        }
+
+        return this.livestockRepo.save(livestock);
     }
 }

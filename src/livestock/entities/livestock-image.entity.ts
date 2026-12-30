@@ -2,6 +2,11 @@ import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, CreateDa
 import type { Relation } from 'typeorm';
 import { Livestock } from './livestock.entity.js';
 
+export enum LivestockImageType {
+  CATALOG = 'catalog',
+  VERIFICATION = 'verification',
+}
+
 @Entity('livestock_images')
 export class LivestockImage {
     @PrimaryGeneratedColumn()
@@ -12,6 +17,9 @@ export class LivestockImage {
 
     @Column({ default: 0 })
     order: number; // 0 = Foto Utama
+
+    @Column({ type: 'enum', enum: LivestockImageType, default: LivestockImageType.CATALOG })
+    type: LivestockImageType;
 
     @ManyToOne(() => Livestock, (livestock) => livestock.images, { onDelete: 'CASCADE' })
     @JoinColumn({ name: 'livestockId' })

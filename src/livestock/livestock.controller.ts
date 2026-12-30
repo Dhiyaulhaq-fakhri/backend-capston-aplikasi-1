@@ -7,7 +7,7 @@ import {
     Patch,
     Delete
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { LivestockService } from './livestock.service.js';
 import { CreateLivestockDto } from './dto/create-livestock.dto.js';
 import { JwtAuthGuard } from '../common/strategies/jwt-auth.guard.js';
@@ -17,6 +17,7 @@ import { UserRole } from '../common/enums/user-role.enum.js';
 import { ApiResponse } from '../common/dto/api-response.dto.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
 import { UpdateLivestockDto } from './dto/update-livestock.dto.js';
+import { VerifyLivestockDto } from './dto/verify-livestock.dto.js';
 
 @Controller('livestock')
 export class LivestockController {
@@ -24,22 +25,52 @@ export class LivestockController {
 
     @Post()
     @UseGuards(JwtAuthGuard, RolesGuard)
-    @Roles(UserRole.FARMER) // Hanya Farmer yang bisa akses
-    @UseInterceptors(FilesInterceptor('images', 5)) // Maksimal 5 gambar, key form-data: "images"
+    @Roles(UserRole.FARMER)
+    @UseInterceptors(
+    FileFieldsInterceptor([
+        { name: 'images', maxCount: 5 },
+        { name: 'verificationImages', maxCount: 5 },
+    ]),
+    )
     async create(
-        @Req() req: AuthenticatedRequest,
-        @Body() dto: CreateLivestockDto,
-        @UploadedFiles() files: Express.Multer.File[],
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: CreateLivestockDto,
+    @UploadedFiles()
+    files: {
+        images?: Express.Multer.File[];
+        verificationImages?: Express.Multer.File[];
+    },
     ) {
-        // Controller hanya memanggil, tidak ada IF atau logika lain
-        const data = await this.livestockService.create(req.user.id, dto, files);
-        return ApiResponse.created(data, 'Ternak berhasil ditambahkan');
+    const data = await this.livestockService.create(req.user.id, dto, files);
+    return ApiResponse.created(data, 'Ternak berhasil ditambahkan, menunggu verifikasi');
     }
 
     @Get()
     async findAll() {
         const data = await this.livestockService.findAll();
         return ApiResponse.ok(data, 'Daftar katalog ternak');
+    }
+
+    @Get('admin/pending')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(UserRole.ADMIN)
+    async findPendingVerification() {
+    const data = await this.livestockService.findPendingVerification();
+    return ApiResponse.ok(data, 'Daftar ternak menunggu verifikasi');
+    }
+
+    @Patch('admin/:id/verify')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(UserRole.ADMIN)
+    async verifyLivestock(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: VerifyLivestockDto,
+    ) {
+    const data = await this.livestockService.verifyLivestock(id, dto);
+    return ApiResponse.ok(
+        data,
+        dto.isApproved ? 'Ternak disetujui dan tampil di katalog' : 'Ternak ditolak',
+    );
     }
 
     @Get(':id')
