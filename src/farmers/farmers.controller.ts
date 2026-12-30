@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Patch, Param, ParseIntPipe, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Body, Get, Patch, Param, ParseIntPipe, UseGuards, Req, Query } from '@nestjs/common';
 import { FarmersService } from './farmers.service.js';
 import { ApplyFarmerDto } from '../users/dto/apply-farmer.dto.js';
 import { JwtAuthGuard } from '../common/strategies/jwt-auth.guard.js';
@@ -7,6 +7,7 @@ import { Roles } from '../common/decorators/roles.decorator.js';
 import { UserRole } from '../common/enums/user-role.enum.js';
 import { ApiResponse } from '../common/dto/api-response.dto.js';
 import type { AuthenticatedRequest } from '../common/types/authenticated-request.js';
+import { FarmerStatus } from '../users/entities/farmer-profile.entity.js';
 
 @Controller('farmers')
 @UseGuards(JwtAuthGuard)
@@ -43,5 +44,21 @@ export class FarmersController {
     async findOne(@Param('id', ParseIntPipe) id: number) {
         const data = await this.farmersService.findOne(id);
         return ApiResponse.ok(data, 'Detail peternak');
+    }
+
+    @Get('admin/pending')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(UserRole.ADMIN)
+    async findPendingApplications() {
+        const data = await this.farmersService.findPendingApplications();
+        return ApiResponse.ok(data, 'Daftar pengajuan peternak yang belum di-approve');
+    }
+
+    @Get('admin/applications')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles(UserRole.ADMIN)
+    async findAllApplications(@Query('status') status?: FarmerStatus) {
+        const data = await this.farmersService.findAllApplications(status);
+        return ApiResponse.ok(data, 'Daftar pengajuan peternak');
     }
 }

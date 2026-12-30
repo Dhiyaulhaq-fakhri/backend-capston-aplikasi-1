@@ -72,4 +72,22 @@ export class FarmersService {
 
     return farmer;
     }
+
+    // fungsi get all untuk admin
+
+    async findPendingApplications() {
+        return this.farmerRepo.find({
+            where: { status: FarmerStatus.PENDING },
+            relations: { user: true }, // Sertakan data user (nama, email)
+            order: { createdAt: 'ASC' }, // Pengajuan terlama di atas
+        });
+    }
+
+    async findAllApplications(status?: FarmerStatus) {
+        return this.farmerRepo.find({
+            where: status ? { status } : {},
+            relations: { user: true },
+            order: { createdAt: 'DESC' },
+        });
+    }
 }
