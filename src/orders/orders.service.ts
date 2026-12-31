@@ -28,6 +28,8 @@ import {
 import { IslamicEvent } from '../islamicsevents/entities/islamicevent.entity.js';
 import { calculateScheduledDeliveryDate } from '../common/helpers/delivery-date.helper.js';
 import { Payment, PaymentStatus } from '../payments/entities/payment.entity.js';
+import { ShipmentStatus } from '../common/enums/shipment-status.enum.js';
+import { Shipment } from '../shipments/entities/shipment.entity.js';
 
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -60,6 +62,10 @@ export class OrdersService {
   // =========================================================
   // MEMBUAT ORDER + RESERVASI 1 JAM
   // =========================================================
+
+  private generateDeliveryCode(): string {
+    return Math.floor(100000 + Math.random() * 900000).toString();
+  }
 
   async create(buyerId: number, dto: CreateOrderDto) {
     if (!dto.items || dto.items.length === 0) {
@@ -225,6 +231,7 @@ export class OrdersService {
         expiresAt,
         scheduledDeliveryDate,
         autoCancelledAt: null,
+        deliveryCode: this.generateDeliveryCode(), // <-- tambahkan ini
       });
 
       const savedOrder = await queryRunner.manager.save(Order, order);
@@ -716,5 +723,45 @@ async findAllForAdmin(status?: OrderStatus) {
       },
       order: { createdAt: 'DESC' },
     });
+  }
+
+async confirmDelivery(buyerId: number, orderId: number, code: string) {
+  const queryRunner = this.dataSource.createQueryRunner();
+  await queryRunner.connect();
+  await queryRunner.startTransaction();
+
+  try {
+    const order = await queryRunner.manager.findOne(Order, {
+      where: { id: orderId, buyerId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!order) throw new NotFoundException('Order tidak ditemukan');
+    if (order.status !== OrderStatus.SHIPPED) {
+      throw new BadRequestException('Order belum dikirim');
+    }
+    if (order.deliveryCode !== code) {
+      throw new BadRequestException('Kode pengiriman salah');
+    }
+
+    order.status = OrderStatus.COMPLETED;
+    order.deliveryConfirmedAt = new Date();
+    await queryRunner.manager.save(order);
+
+    // Update shipment jika ada
+    await queryRunner.manager.update(
+      Shipment,
+      { orderId: order.id },
+      { status: ShipmentStatus.DELIVERED, deliveredAt: new Date() },
+    );
+
+      await queryRunner.commitTransaction();
+      return order;
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 }

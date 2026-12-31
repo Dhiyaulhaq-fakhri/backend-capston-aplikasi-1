@@ -78,6 +78,12 @@ export class Order {
   @Column({ type: 'timestamp', nullable: true })
   autoCancelledAt: Date | null;
 
+  @Column({ type: 'varchar', length: 6, nullable: true })
+  deliveryCode: string | null;
+
+  @Column({ type: 'timestamp', nullable: true })
+  deliveryConfirmedAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

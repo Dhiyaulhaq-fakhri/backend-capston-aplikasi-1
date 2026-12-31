@@ -67,4 +67,16 @@ export class OrdersController {
     return ApiResponse.ok(data, 'Semua pesanan (admin)');
   }
 
+  @Post(':id/confirm-delivery')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.CUSTOMER)
+  async confirmDelivery(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: AuthenticatedRequest,
+    @Body('code') code: string,
+  ) {
+    const data = await this.ordersService.confirmDelivery(req.user.id, id, code);
+    return ApiResponse.ok(data, 'Pengiriman dikonfirmasi, pesanan selesai');
+  }
+
 }
