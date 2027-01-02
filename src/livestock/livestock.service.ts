@@ -10,9 +10,14 @@ import { UpdateLivestockDto } from './dto/update-livestock.dto.js';
 import { LivestockShare, ShareStatus } from './entities/livestock-share.entity.js';
 import { OrderItem } from '../orders/entities/order-item.entity.js';
 import { VerifyLivestockDto } from './dto/verify-livestock.dto.js';
+import { calculateCurrentAge, isAgeEnoughForQurban } from '../common/helpers/age.helper.js';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { Logger } from '@nestjs/common';
 
 @Injectable()
 export class LivestockService {
+    private readonly logger = new Logger(LivestockService.name);
+
     constructor(
         @InjectRepository(Livestock)
         private livestockRepo: Repository<Livestock>,
@@ -49,6 +54,8 @@ export class LivestockService {
         // 1. Simpan ternak dengan status PENDING_VERIFICATION
         const livestock = this.livestockRepo.create({
             ...dto,
+            ageUpdatedAt: dto.ageUpdatedAt ? new Date(dto.ageUpdatedAt) : new Date(),
+            agePassed: false,
             sellerId: farmer.id,
             status: LivestockStatus.PENDING_VERIFICATION,
         });
@@ -120,6 +127,7 @@ export class LivestockService {
         0,
         Number(item.stock) - Number(item.reservedStock),
         ),
+        age: calculateCurrentAge(item.ageYear, item.ageMonth, item.ageUpdatedAt),
     }));
     }
 
@@ -151,6 +159,7 @@ export class LivestockService {
         0,
         Number(livestock.stock) - Number(livestock.reservedStock),
         ),
+        age: calculateCurrentAge(livestock.ageYear, livestock.ageMonth, livestock.ageUpdatedAt),
     };
     }
 
@@ -222,6 +231,9 @@ export class LivestockService {
             livestock.status = LivestockStatus.AVAILABLE;
             livestock.verifiedAt = new Date();
             livestock.verificationNote = null;
+
+            const age = calculateCurrentAge(livestock.ageYear, livestock.ageMonth, livestock.ageUpdatedAt);
+            livestock.agePassed = isAgeEnoughForQurban(livestock.type, age);
         } else {
             livestock.status = LivestockStatus.INACTIVE;
             livestock.verificationNote = dto.note ?? 'Ditolak oleh admin';
@@ -236,5 +248,45 @@ export class LivestockService {
             relations: { images: true, seller: true },
             order: { createdAt: 'DESC' },
         });
+    }
+
+    @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+    async updateAgePassed() {
+    this.logger.log('Mulai update agePassed...');
+    const start = Date.now();
+
+    const batchSize = 100;
+    let offset = 0;
+    let totalUpdated = 0;
+
+    while (true) {
+        const list = await this.livestockRepo.find({
+        where: {
+            status: LivestockStatus.AVAILABLE,
+            agePassed: false,
+        },
+        take: batchSize,
+        skip: offset,
+        });
+
+        if (list.length === 0) break;
+
+        const idsToUpdate: number[] = [];
+        for (const ls of list) {
+        const age = calculateCurrentAge(ls.ageYear, ls.ageMonth, ls.ageUpdatedAt);
+        if (isAgeEnoughForQurban(ls.type, age)) {
+            idsToUpdate.push(ls.id);
+        }
+        }
+
+        if (idsToUpdate.length > 0) {
+        await this.livestockRepo.update(idsToUpdate, { agePassed: true });
+        totalUpdated += idsToUpdate.length;
+        }
+
+        offset += batchSize;
+    }
+
+    this.logger.log(`Selesai update agePassed. Total: ${totalUpdated}, durasi: ${Date.now() - start}ms`);
     }
 }

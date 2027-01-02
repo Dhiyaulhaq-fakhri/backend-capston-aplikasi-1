@@ -43,7 +43,16 @@ export class Livestock {
     gender: LivestockGender;
 
     @Column({ type: 'int', nullable: true })
-    ageMonths: number;
+    ageYear: number | null;
+
+    @Column({ type: 'int', nullable: true })
+    ageMonth: number | null;
+
+    @Column({ type: 'timestamp', nullable: true })
+    ageUpdatedAt: Date | null;
+
+    @Column({ default: false })
+    agePassed: boolean;
 
     @Column({ nullable: true })
     healthNote: string;

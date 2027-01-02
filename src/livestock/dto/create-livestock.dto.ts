@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 import { LivestockGender, LivestockType } from '../entities/livestock.entity.js';
 
@@ -33,10 +33,19 @@ export class CreateLivestockDto {
     @IsOptional()
     gender?: LivestockGender;
 
-    @IsNumber()
+    @IsInt()
     @IsOptional()
     @Type(() => Number)
-    ageMonths?: number;
+    ageYear?: number;
+
+    @IsInt()
+    @IsOptional()
+    @Type(() => Number)
+    ageMonth?: number;
+
+    @IsDateString()
+    @IsOptional()
+    ageUpdatedAt?: string;
 
     @IsString()
     @IsOptional()
